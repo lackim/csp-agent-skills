@@ -16,25 +16,28 @@ Run the commands from the repository root. Adapt the paths when the code is not 
    cmake -B build-verify -G Ninja -DCMAKE_BUILD_TYPE=Debug \
      -DCMAKE_C_FLAGS="-Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer" \
      -DCMAKE_EXE_LINKER_FLAGS="-fsanitize=address,undefined" \
-     -DCSP_BUILD_SAMPLES=ON -DCSP_USE_RTABLE=ON
-   cmake --build build-verify
+     -DCSP_USE_RTABLE=ON
+   cmake --build build-verify --target csp csp_tests
    ```
-   If `-Werror` fails on warnings that also exist on the base commit, build the base commit the same way, then report only the new warnings. Do not hide pre-existing ones.
+   Build the library and the tests with `-Werror`. Examples and samples may carry warnings that already exist upstream (libcsp `develop` has several in `samples/`). Build them without `-Werror`, or build the base commit the same way, and report only the new warnings. List the pre-existing ones as pre-existing. Do not hide them. Repeat the build with the option sizes that the change touches (for example `-DCSP_RTABLE_SIZE=1`) and with the option off.
 2. **Static analysis** on the changed files:
    ```sh
    cppcheck --enable=warning,portability --inline-suppr --error-exitcode=1 -I include <changed .c files>
    ```
    Use clang-tidy too when `compile_commands.json` exists (`-DCMAKE_EXPORT_COMPILE_COMMANDS=ON`). Report a tool that is not installed as **not run**.
-3. **Unit tests.** `build-verify/unittests/csp_tests` when the Check library is installed. Report how many tests ran.
-4. **Loopback on both CSP versions** for changes that touch the stack (router, connections, RDP, interfaces):
+3. **Unit tests.** `build-verify/unittests/csp_tests` when the Check library is installed. Report how many tests ran. A test that fails or leaks on the base commit too is pre-existing: name it, and show that it fails the same way without the change.
+4. **Loopback on both CSP versions** for changes that touch the stack (router, connections, RDP, interfaces). Build the examples in a separate tree, with sanitizers but without `-Werror`:
    ```sh
+   cmake -B build-examples -G Ninja -DCMAKE_BUILD_TYPE=Debug -DCSP_BUILD_SAMPLES=ON -DCSP_USE_RTABLE=ON \
+     -DCMAKE_C_FLAGS="-fsanitize=address,undefined" -DCMAKE_EXE_LINKER_FLAGS="-fsanitize=address,undefined"
+   cmake --build build-examples
    for v in 1 2; do
-     ./build-verify/examples/csp_server -z localhost -a 1 -T 10 -v $v &
-     ./build-verify/examples/csp_client -z localhost -a 2 -C 1 -T 10 -v $v
+     ./build-examples/examples/csp_server -z localhost -a 1 -T 10 -v $v &
+     ./build-examples/examples/csp_client -z localhost -a 2 -C 1 -T 10 -v $v
      wait $!
    done
    ```
-   This needs a ZMQ proxy (`build-verify/examples/zmqproxy -v $v`). Without one, use UDP (`-u 127.0.0.1`). Check the flags against `--help`, because example options change between releases.
+   This needs a ZMQ proxy (`build-examples/examples/zmqproxy -v $v`). Without one, use UDP (`-u 127.0.0.1`). Check the flags against `--help`, because example options change between releases.
 5. **Other build systems.** When the diff touches `meson.build`, `wscript`, or `CMakeLists.txt`, build with each build system that changed.
 
 ## Layer 2: csp-lab, when available
