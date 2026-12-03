@@ -1,0 +1,55 @@
+# csp-agent-skills
+
+Agent skills for working on [libcsp](https://github.com/libcsp/libcsp) and other CubeSat Space Protocol code with Claude Code or Cursor.
+
+The idea is one rule: **the agent does not say "done" until it shows evidence.** That means a build with sanitizers, tests that fail before the fix and pass after it, and traffic on a CSP network for both protocol versions. The skills also carry the embedded C rules that general-purpose agents tend to miss: who owns a packet buffer, which context a function runs in, and why a one-bit header change is a protocol change.
+
+## What is inside
+
+| Skill | Use it for |
+| --- | --- |
+| `csp-mode` | The entry point. Classifies the task and loads a playbook: bug fix, protocol change, review, investigation, or upstream PR. |
+| `verify` | Layered verification. Strict build, sanitizers, static analysis, unit tests, loopback on v1 and v2, an optional simulated network, and a report that lists what was **not** verified. |
+| `how` | Explain a subsystem (router, buffers, RDP, interfaces) from the source, with call paths, contexts, and buffer ownership. |
+| `principle-*` | The rules that `csp-mode` applies: buffer ownership, call context, portability, wire format, public API, minimal diff, and prove it works. |
+
+The playbooks live in `skills/csp-mode/playbooks/`. The agent copies their steps into its todo list and works through them in order.
+
+## Install
+
+**Claude Code**
+
+```text
+/plugin marketplace add lackim/csp-agent-skills
+/plugin install csp-agent-skills@csp-agent-skills
+```
+
+Then start a task with `/csp-agent-skills:csp-mode`, or just describe a libcsp task. The router's description lets the agent load it on its own.
+
+**Cursor**
+
+Add this repository as a plugin, or copy `skills/` into `.cursor/skills/` in your project.
+
+**Anything else that reads `SKILL.md`**
+
+Copy the `skills/` folder to where your agent looks for skills. The files are plain Markdown with YAML frontmatter.
+
+## Verification with csp-lab (optional)
+
+The skills work without any extra tooling. Layer 1 of `verify` needs only a compiler and CMake.
+
+[csp-lab](https://github.com/lackim/csp-lab) adds a second layer: it builds a ZMQ hub and libcsp nodes in Docker **from your libcsp checkout** (`csp-lab up --libcsp-path .`) and checks them on CSP v1 and v2. Its MCP server lets the agent query the network directly. It covers the ZMQ transport only, and the `verify` skill says so in its report.
+
+## Design and credits
+
+The structure follows [pstack](https://github.com/cursor/plugins/tree/main/pstack) by Lauren Tan (MIT): a router skill that loads playbooks, principles as separate skills that the router cites, reproducing before fixing, and evidence before "done". The content is written for C, embedded systems, and CSP. Parallel multi-model runs from pstack are left out. They are expensive and rarely needed outside critical changes to header parsing, RDP, or routing.
+
+Agents using these skills ask before any external action: pushing, opening a PR or issue, or commenting upstream.
+
+## Contributing
+
+Run `python3 scripts/check_skills.py` before you open a PR. It checks that every skill registers and every playbook and principle reference resolves. The best contributions are case studies. Show a real libcsp task that a playbook handled, or one where it failed, in `examples/`.
+
+## License
+
+MIT. See [LICENSE](LICENSE).

@@ -1,0 +1,11 @@
+{
+  "name": "csp-agent-skills",
+  "owner": { "name": "lackim" },
+  "plugins": [
+    {
+      "name": "csp-agent-skills",
+      "source": "./",
+      "description": "Agent skills for working on libcsp: a task router, playbooks, embedded C principles, and evidence-first verification."
+    }
+  ]
+}

@@ -1,0 +1,75 @@
+---
+name: verify
+description: Layered verification for libcsp and CSP code. Builds with warnings as errors and sanitizers, runs static analysis and unit tests, then runs the code on a simulated CSP v1/v2 network when csp-lab is available, and writes a report that states which layers ran and which did not. Use before declaring any libcsp change done, or for /verify.
+---
+
+# Verify
+
+Produce evidence, not assurances. Each layer either ran, with its command and result, or is listed as **not run** with the reason. Never mark a layer passed because a similar one passed.
+
+Run the commands from the repository root. Adapt the paths when the code is not libcsp itself, such as firmware that vendors libcsp.
+
+## Layer 1: always
+
+1. **Strict build with sanitizers.**
+   ```sh
+   cmake -B build-verify -G Ninja -DCMAKE_BUILD_TYPE=Debug \
+     -DCMAKE_C_FLAGS="-Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer" \
+     -DCMAKE_EXE_LINKER_FLAGS="-fsanitize=address,undefined" \
+     -DCSP_BUILD_SAMPLES=ON -DCSP_USE_RTABLE=ON
+   cmake --build build-verify
+   ```
+   If `-Werror` fails on warnings that also exist on the base commit, build the base commit the same way, then report only the new warnings. Do not hide pre-existing ones.
+2. **Static analysis** on the changed files:
+   ```sh
+   cppcheck --enable=warning,portability --inline-suppr --error-exitcode=1 -I include <changed .c files>
+   ```
+   Use clang-tidy too when `compile_commands.json` exists (`-DCMAKE_EXPORT_COMPILE_COMMANDS=ON`). Report a tool that is not installed as **not run**.
+3. **Unit tests.** `build-verify/unittests/csp_tests` when the Check library is installed. Report how many tests ran.
+4. **Loopback on both CSP versions** for changes that touch the stack (router, connections, RDP, interfaces):
+   ```sh
+   for v in 1 2; do
+     ./build-verify/examples/csp_server -z localhost -a 1 -T 10 -v $v &
+     ./build-verify/examples/csp_client -z localhost -a 2 -C 1 -T 10 -v $v
+     wait $!
+   done
+   ```
+   This needs a ZMQ proxy (`build-verify/examples/zmqproxy -v $v`). Without one, use UDP (`-u 127.0.0.1`). Check the flags against `--help`, because example options change between releases.
+5. **Other build systems.** When the diff touches `meson.build`, `wscript`, or `CMakeLists.txt`, build with each build system that changed.
+
+## Layer 2: csp-lab, when available
+
+[csp-lab](https://github.com/lackim/csp-lab) runs libcsp nodes and a ZMQ hub in Docker. Check that it is available with `csp-lab --version` (or `uvx csp-lab --version`), and check for the MCP tools (`csp_topology`, `csp_ping`, `csp_diagnose`).
+
+1. **Build the lab from this checkout.** `csp-lab up --help` must list `--libcsp-path`. If it does not, the installed version is too old, and this layer is **not run**.
+   ```sh
+   csp-lab up --protocol 1 --libcsp-path "$PWD" --json
+   csp-lab doctor --json
+   csp-lab down
+   csp-lab up --protocol 2 --libcsp-path "$PWD" --json
+   csp-lab doctor --json
+   csp-lab down
+   ```
+   A failed build reports the compiler output. Fix it as a layer 1 failure.
+2. **Check provenance.** In `up` and `doctor`, `libcsp.source` must be `local`, `libcsp.path` must be this checkout, and `libcsp.revision` must be `HEAD`, with `-dirty` when you have uncommitted changes. When `libcsp.labPatch` is `skipped`, the lab's ZMQ frame guard did not apply to this tree. Say so in the report.
+3. **What the lab can prove today:** the hub, demo nodes, and probe all run the checkout, nodes answer CSP ping over ZMQ on v1 and v2, and applications built as custom node images (through the Python `Lab` API) exchange request and reply traffic. It does not cover CAN, KISS, I2C, or UDP drivers, mixed libcsp 1.x and 2.x networks, or fault injection. Do not claim those.
+
+## Layer 3: hardware, when the change touches a driver or board code
+
+Write a checklist that the human runs on the target: the exact build flags, the commands, the expected output, and the failure signs (buffer exhaustion, `rx_error` or `tx_error` counters, watchdog resets). Mark every item **not verified by the agent**.
+
+## Report
+
+End with this block, filled in. Paste the key output lines verbatim (a test summary, sanitizer errors, the `doctor` JSON).
+
+```text
+VERIFY REPORT
+change:        <one line>
+layer 1 build: pass | fail | not run (<reason>)   flags: <...>
+layer 1 static: pass | fail | not run (<reason>)
+layer 1 unit:  pass (<n> tests) | fail | not run (<reason>)
+layer 1 loop:  v1 pass|fail, v2 pass|fail | not run (<reason>)
+layer 2 lab:   v1 pass|fail, v2 pass|fail | not run (<reason>)   revision: <sha>
+layer 3 hw:    checklist written | not applicable
+not verified:  <every claim the layers above do not cover>
+```

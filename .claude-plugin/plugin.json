@@ -1,0 +1,10 @@
+{
+  "name": "csp-agent-skills",
+  "version": "0.1.0",
+  "description": "Agent skills for working on libcsp and CubeSat Space Protocol code: a task router, playbooks, embedded C principles, and evidence-first verification.",
+  "author": { "name": "lackim" },
+  "homepage": "https://github.com/lackim/csp-agent-skills",
+  "repository": "https://github.com/lackim/csp-agent-skills",
+  "license": "MIT",
+  "keywords": ["libcsp", "csp", "cubesat", "embedded", "c", "agent-skills"]
+}
