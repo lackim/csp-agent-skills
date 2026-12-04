@@ -52,12 +52,6 @@ uv run --project ../csp-lab csp-lab down
 
 The [case study for libcsp #1048](examples/rtable-last-slot-1048.md) shows a full run, including the lab report.
 
-## Design and credits
-
-The structure follows [pstack](https://github.com/cursor/plugins/tree/main/pstack) by Lauren Tan (MIT): a router skill that loads playbooks, principles as separate skills that the router cites, reproducing before fixing, and evidence before "done". The content is written for C, embedded systems, and CSP. Parallel multi-model runs from pstack are left out. They are expensive and rarely needed outside critical changes to header parsing, RDP, or routing.
-
-Agents using these skills ask before any external action: pushing, opening a PR or issue, or commenting upstream.
-
 ## Contributing
 
 Run `python3 scripts/check_skills.py` before you open a PR. It checks that every skill registers and every playbook and principle reference resolves. The best contributions are case studies. Show a real libcsp task that a playbook handled, or one where it failed, in `examples/`.
