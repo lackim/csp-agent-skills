@@ -58,7 +58,15 @@ Run the commands from the repository root. Adapt the paths when the code is not 
    A failed build reports the compiler output. Fix it as a layer 1 failure. `soak` needs csp-lab 0.5.0 or newer (`lab soak --help`); on an older checkout, report the soak as **not run**.
 2. **Read the soak.** `soak` echoes packets one at a time through the node's port 10 and compares the node's free buffers and interface counters before and after. `healthy` must be `true`: every echo returned intact (`lost` and `mismatched` are 0), `buffersLost` is 0, and no error counter in `errors` rose. Ping and `doctor` cannot see a leak, so a change to buffers, the router, connections, or the ZMQ driver is not verified on layer 2 without a healthy soak. Add sizes that the change cares about, such as the exact buffer size or one byte below it. When the soak is unhealthy, report the numbers and treat it as a failure of the change until the same soak on the base commit shows the same result.
 3. **Check provenance.** In `up` and `doctor`, `libcsp.source` must be `local`, `libcsp.path` must be this checkout, and `libcsp.revision` must be `HEAD`, with `-dirty` when you have uncommitted changes. When `libcsp.labPatch` is `skipped`, the lab's ZMQ frame guard did not apply to this tree. Say so in the report.
-4. **What the lab can prove today:** the hub, demo nodes, and probe all run the checkout, nodes answer CSP ping over ZMQ on v1 and v2, the node's buffers and interface counters survive a soak of sequential echoes, and applications built as custom node images (through the Python `Lab` API) exchange request and reply traffic. It does not cover CAN, KISS, I2C, or UDP drivers, mixed libcsp 1.x and 2.x networks, concurrent or RDP traffic (the soak is sequential and connectionless), or fault injection. Do not claim those.
+4. **Mixed 1.x and 2.x network, when the change touches the CSP v1 wire format, the ZMQ driver, or services a 1.x peer calls.** csp-lab 0.6.0 or newer (`lab up --help` lists `--legacy-node`) can run demo node 3 on libcsp 1.x beside your 2.x tree, on CSP v1:
+   ```sh
+   lab up --protocol 1 --libcsp-path "$PWD" --legacy-node 3 --json
+   lab doctor --json
+   lab soak 3 --count 1000 --size 64 --json
+   lab down
+   ```
+   `legacyNodes` must be `[3]` in `up` and `doctor`. The 1.x node is built from the `libcsp-1` branch at the commit csp-lab pins, never from your tree. So when the checkout itself is libcsp 1.x, the lab cannot build it: report the lab lines as **not run (libcsp 1.x checkout)**. Running the pinned 1.x node against stock 2.x shows only how upstream 1.x behaves, not your change.
+5. **What the lab can prove today:** the hub, demo nodes, and probe all run the checkout, nodes answer CSP ping over ZMQ on v1 and v2, the node's buffers and interface counters survive a soak of sequential echoes, and applications built as custom node images (through the Python `Lab` API) exchange request and reply traffic. With `--legacy-node`, a 2.x checkout also exchanges ping, echo, `CSP_BUF_FREE`, and CMP `IF_STATS` with a pinned libcsp 1.x node on CSP v1. It does not cover CAN, KISS, I2C, or UDP drivers, a libcsp 1.x checkout of your own, routing through a `via` node, big-endian hosts, concurrent or RDP traffic (the soak is sequential and connectionless), or fault injection. Do not claim those.
 
 ## Layer 3: hardware, when the change touches a driver or board code
 
@@ -77,6 +85,7 @@ layer 1 unit:  pass (<n> tests) | fail | not run (<reason>)
 layer 1 loop:  v1 pass|fail, v2 pass|fail | not run (<reason>)
 layer 2 lab:   v1 pass|fail, v2 pass|fail | not run (<reason>)   revision: <sha>
 layer 2 soak:  v1: <n> echoes, <lost> lost, <n> buffers lost; v2: ... | not run (<reason>)
+layer 2 mixed: 1.x node 3: <n> echoes, <lost> lost, <n> buffers lost | not run (<reason>) | not applicable
 layer 3 hw:    checklist written | not applicable
 not verified:  <every claim the layers above do not cover>
 ```

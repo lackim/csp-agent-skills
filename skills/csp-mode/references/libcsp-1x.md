@@ -34,6 +34,7 @@ The `csp_send` row is the one that leaks or double-frees: apply **principle-buff
 - The v1.6 tag fails on recent GCC (`-Waddress` in `csp_debug.h`). The `libcsp-1` branch carries the fix. Prefer the branch head to `-Wno-error`.
 - `--enable-examples` links the USART driver, so it needs `--with-driver-usart=linux`.
 - There is no `unittests/` directory. Layer 1 of **verify** is the strict build, static analysis, and the `examples/csp_server_client` loopback.
+- Layer 2 of **verify** cannot build a 1.x checkout. csp-lab 0.6.0 and newer run a 1.x node in a mixed lab (`up --protocol 1 --legacy-node 3`), but only from the `libcsp-1` branch at the commit csp-lab pins. That shows how upstream 1.x talks to 2.x, which helps when a 1.x change must stay compatible with 2.x peers, but it does not run your change. Report layer 2 as **not run (libcsp 1.x checkout)**.
 
 ## Talking to 2.x
 
