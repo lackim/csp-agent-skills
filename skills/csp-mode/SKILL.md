@@ -15,6 +15,10 @@ Bundled skills live at `../<name>/SKILL.md` from this file. Playbooks live at `p
 - **External actions need a human.** Ask before you push, open or comment on a PR or issue, or post anywhere upstream. Show the exact text that you plan to send. Everything local and reversible proceeds without asking.
 - **Name the principles.** In your reply, name each principle below that shaped a decision and the choice it changed. Cite only principles whose `SKILL.md` you read this session.
 
+## Which libcsp
+
+Before anything else, check which libcsp the code uses: `CMakeLists.txt` with `project(CSP VERSION …)`, or only `wscript` and `waf`. For 1.x, read `references/libcsp-1x.md` before you read or change code: the API, build, and tests differ, and 2.x habits cause leaks there. Code that vendors libcsp counts too: check the vendored copy.
+
 ## Principles
 
 Read the leaf skill (`../principle-<name>/SKILL.md`) in full before you apply it. Each entry says when it applies.
@@ -43,7 +47,7 @@ A task that fits no playbook (a new interface driver, a build system change, a l
 
 ## Repository facts (libcsp)
 
-Check these against the checkout. They describe libcsp 2.x and can drift.
+Check these against the checkout. They describe libcsp 2.x and can drift. For 1.x, see `references/libcsp-1x.md`.
 
 - Upstream: `https://github.com/libcsp/libcsp`. Pull requests target `develop`. Fixes are backported by maintainers.
 - Build systems: CMake, Meson, and waf. CI builds all three across GCC 10–14 and clang, for CSP v1 and v2.

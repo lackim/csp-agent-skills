@@ -32,6 +32,9 @@ for document in documents:
     for playbook in re.findall(r"`playbooks/([a-z0-9-]+\.md)`", text):
         if not (SKILLS / "csp-mode" / "playbooks" / playbook).is_file():
             errors.append(f"{document}: unknown playbook {playbook}")
+    for reference in re.findall(r"`references/([a-z0-9-]+\.md)`", text):
+        if not (SKILLS / "csp-mode" / "references" / reference).is_file():
+            errors.append(f"{document}: unknown reference {reference}")
     for principle in re.findall(r"\*\*(principle-[a-z0-9-]+)\*\*", text):
         if principle not in names:
             errors.append(f"{document}: unknown skill {principle}")

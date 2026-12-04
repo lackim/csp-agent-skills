@@ -15,6 +15,8 @@ The idea is one rule: **the agent does not say "done" until it shows evidence.**
 
 The playbooks live in `skills/csp-mode/playbooks/`. The agent copies their steps into its todo list and works through them in order.
 
+The skills target libcsp 2.x. For code on libcsp 1.x, still common in flight software, the router first loads `skills/csp-mode/references/libcsp-1x.md`: how to recognize 1.x, the API differences that cause leaks when porting, the waf build, and what was measured about 1.x and 2.x nodes on one network.
+
 ## Install
 
 **Claude Code**

@@ -1,0 +1,47 @@
+# libcsp 1.x
+
+Read this when the checkout is libcsp 1.x. Much flight software still runs it, and code written from 2.x knowledge will not build or will misbehave there. Check every item against the checkout: it was written from v1.6 and the `libcsp-1` branch.
+
+## Recognize it
+
+- No `CMakeLists.txt` or `meson.build` at the root, only `wscript` and `waf`.
+- `include/csp/csp.h` declares `int csp_init(const csp_conf_t * conf)` and `csp_route_start_task()`.
+- Logging is `csp_log_info()`, `csp_log_warn()`, and so on, not `csp_print()`.
+- Addresses are `uint8_t` with 5 bits used (0–31). Only the CSP v1 header exists.
+
+## API differences that change code
+
+| Topic | 1.x | 2.x |
+| --- | --- | --- |
+| Init | `csp_conf_get_defaults(&conf); conf.address = a; csp_init(&conf);` then `csp_route_start_task(stack, prio)` | `csp_conf.version = …; csp_init();` then call `csp_route_work()` from your own task |
+| Socket | `csp_socket_t *s = csp_socket(opts);` | caller owns `csp_socket_t s = {0};` and passes `&s` |
+| Send | `int csp_send(conn, packet, timeout)`: returns 1 on success. On 0 the caller still owns and must free the packet | `void csp_send(conn, packet)`: always consumes the packet |
+| Service handler | `csp_service_handler(conn, packet)` | `csp_service_handler(packet)` |
+| Routing | `csp_rtable_set(dest, mask, ifc, via)` with `uint8_t`; `CSP_DEFAULT_ROUTE` | `uint16_t` addresses and netmask; default interface via `is_default` |
+| Node address | set once in `csp_conf_t` | per interface (`iface->addr`) |
+| Crypto | HMAC-SHA1, XTEA (`--enable-xtea`) | HMAC-SHA1; XTEA removed |
+
+The `csp_send` row is the one that leaks or double-frees: apply **principle-buffer-ownership** to every call site you port in either direction.
+
+## Build
+
+```sh
+./waf configure --with-os=posix --enable-if-zmqhub --enable-crc32 --enable-hmac --enable-rdp --enable-examples --with-driver-usart=linux
+./waf build
+```
+
+- Features are off unless enabled. Without `--enable-hmac`, an HMAC packet fails even between two 1.x nodes.
+- The v1.6 tag fails on recent GCC (`-Waddress` in `csp_debug.h`). The `libcsp-1` branch carries the fix. Prefer the branch head to `-Wno-error`.
+- `--enable-examples` links the USART driver, so it needs `--with-driver-usart=linux`.
+- There is no `unittests/` directory. Layer 1 of **verify** is the strict build, static analysis, and the `examples/csp_server_client` loopback.
+
+## Talking to 2.x
+
+A 1.x node and a 2.x node built with `csp_conf.version = 1` interoperate on the CSP v1 wire format. Over ZMQ on a little-endian host this was measured in both directions with csp-lab: ping, CRC32, HMAC, echo, RDP, SFP, `CSP_BUF_FREE`, and CMP `IF_STATS`. Two conditions:
+
+- 2.x must keep `CSP_FIXUP_V1_ZMQ_LITTLE_ENDIAN` on (the default). 1.x copies the CSP ID to ZMQ in host byte order. With the option off, the two cannot talk.
+- The first byte of a ZMQ frame is the hub's subscription filter. 1.x writes the route's `via` address there when the route has one, and 2.x writes the packet's destination. Check via routes on the network you care about rather than assuming.
+
+## Upstream
+
+Development happens on `develop` (2.x). The `libcsp-1` branch still takes small fixes. The maintainers' policy ([#652](https://github.com/libcsp/libcsp/issues/652)): fix the same issue on `develop` first, then backport to `libcsp-1` where possible. A 1.x-only fix targets `libcsp-1`, and the PR says why `develop` is not affected. When the user runs a fork of 1.x, the fix belongs in that fork first.
