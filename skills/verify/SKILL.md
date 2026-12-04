@@ -42,21 +42,23 @@ Run the commands from the repository root. Adapt the paths when the code is not 
 
 ## Layer 2: csp-lab, when available
 
-[csp-lab](https://github.com/lackim/csp-lab) 0.4.0 or newer runs libcsp nodes and a ZMQ hub in Docker. Building the lab from your libcsp tree needs a **csp-lab source checkout** (`git clone --recurse-submodules https://github.com/lackim/csp-lab`), because the build uses its Dockerfile. The PyPI package alone (`uvx csp-lab`) runs only the prebuilt image with the pinned libcsp, so it cannot run this layer. Ask the human for the checkout path, or report this layer as **not run**. The MCP tools (`csp_topology`, `csp_ping`, `csp_diagnose`) work with either.
+[csp-lab](https://github.com/lackim/csp-lab) 0.4.0 or newer runs libcsp nodes and a ZMQ hub in Docker. Building the lab from your libcsp tree needs a **csp-lab source checkout** (`git clone --recurse-submodules https://github.com/lackim/csp-lab`), because the build uses its Dockerfile. The PyPI package alone (`uvx csp-lab`) runs only the prebuilt image with the pinned libcsp, so it cannot run this layer. Ask the human for the checkout path, or report this layer as **not run**. The MCP tools (`csp_topology`, `csp_ping`, `csp_diagnose`, and from 0.5.0 `csp_stats`, `csp_send`, and `csp_soak`) work with either.
 
 1. **Build the lab from this checkout.** Set `LAB` to the csp-lab checkout and run from the libcsp root. `uv run --project "$LAB" csp-lab up --help` must list `--libcsp-path`. If it does not, the checkout is older than 0.4.0: ask the human before you update it, or report this layer as **not run**.
    ```sh
    lab() { uv run --project "$LAB" csp-lab "$@"; }
-   lab up --protocol 1 --libcsp-path "$PWD" --json
-   lab doctor --json
-   lab down
-   lab up --protocol 2 --libcsp-path "$PWD" --json
-   lab doctor --json
-   lab down
+   for v in 1 2; do
+     lab up --protocol $v --libcsp-path "$PWD" --json
+     lab doctor --json
+     lab soak 2 --count 1000 --size 64 --json
+     lab soak 2 --count 1000 --size 256 --json
+     lab down
+   done
    ```
-   A failed build reports the compiler output. Fix it as a layer 1 failure.
-2. **Check provenance.** In `up` and `doctor`, `libcsp.source` must be `local`, `libcsp.path` must be this checkout, and `libcsp.revision` must be `HEAD`, with `-dirty` when you have uncommitted changes. When `libcsp.labPatch` is `skipped`, the lab's ZMQ frame guard did not apply to this tree. Say so in the report.
-3. **What the lab can prove today:** the hub, demo nodes, and probe all run the checkout, nodes answer CSP ping over ZMQ on v1 and v2, and applications built as custom node images (through the Python `Lab` API) exchange request and reply traffic. It does not cover CAN, KISS, I2C, or UDP drivers, mixed libcsp 1.x and 2.x networks, or fault injection. Do not claim those.
+   A failed build reports the compiler output. Fix it as a layer 1 failure. `soak` needs csp-lab 0.5.0 or newer (`lab soak --help`); on an older checkout, report the soak as **not run**.
+2. **Read the soak.** `soak` echoes packets one at a time through the node's port 10 and compares the node's free buffers and interface counters before and after. `healthy` must be `true`: every echo returned intact (`lost` and `mismatched` are 0), `buffersLost` is 0, and no error counter in `errors` rose. Ping and `doctor` cannot see a leak, so a change to buffers, the router, connections, or the ZMQ driver is not verified on layer 2 without a healthy soak. Add sizes that the change cares about, such as the exact buffer size or one byte below it. When the soak is unhealthy, report the numbers and treat it as a failure of the change until the same soak on the base commit shows the same result.
+3. **Check provenance.** In `up` and `doctor`, `libcsp.source` must be `local`, `libcsp.path` must be this checkout, and `libcsp.revision` must be `HEAD`, with `-dirty` when you have uncommitted changes. When `libcsp.labPatch` is `skipped`, the lab's ZMQ frame guard did not apply to this tree. Say so in the report.
+4. **What the lab can prove today:** the hub, demo nodes, and probe all run the checkout, nodes answer CSP ping over ZMQ on v1 and v2, the node's buffers and interface counters survive a soak of sequential echoes, and applications built as custom node images (through the Python `Lab` API) exchange request and reply traffic. It does not cover CAN, KISS, I2C, or UDP drivers, mixed libcsp 1.x and 2.x networks, concurrent or RDP traffic (the soak is sequential and connectionless), or fault injection. Do not claim those.
 
 ## Layer 3: hardware, when the change touches a driver or board code
 
@@ -74,6 +76,7 @@ layer 1 static: pass | fail | not run (<reason>)
 layer 1 unit:  pass (<n> tests) | fail | not run (<reason>)
 layer 1 loop:  v1 pass|fail, v2 pass|fail | not run (<reason>)
 layer 2 lab:   v1 pass|fail, v2 pass|fail | not run (<reason>)   revision: <sha>
+layer 2 soak:  v1: <n> echoes, <lost> lost, <n> buffers lost; v2: ... | not run (<reason>)
 layer 3 hw:    checklist written | not applicable
 not verified:  <every claim the layers above do not cover>
 ```
