@@ -42,16 +42,17 @@ Run the commands from the repository root. Adapt the paths when the code is not 
 
 ## Layer 2: csp-lab, when available
 
-[csp-lab](https://github.com/lackim/csp-lab) runs libcsp nodes and a ZMQ hub in Docker. Check that it is available with `csp-lab --version` (or `uvx csp-lab --version`), and check for the MCP tools (`csp_topology`, `csp_ping`, `csp_diagnose`).
+[csp-lab](https://github.com/lackim/csp-lab) 0.4.0 or newer runs libcsp nodes and a ZMQ hub in Docker. Building the lab from your libcsp tree needs a **csp-lab source checkout** (`git clone --recurse-submodules https://github.com/lackim/csp-lab`), because the build uses its Dockerfile. The PyPI package alone (`uvx csp-lab`) runs only the prebuilt image with the pinned libcsp, so it cannot run this layer. Ask the human for the checkout path, or report this layer as **not run**. The MCP tools (`csp_topology`, `csp_ping`, `csp_diagnose`) work with either.
 
-1. **Build the lab from this checkout.** `csp-lab up --help` must list `--libcsp-path`. If it does not, the installed version is too old, and this layer is **not run**.
+1. **Build the lab from this checkout.** Set `LAB` to the csp-lab checkout and run from the libcsp root. `uv run --project "$LAB" csp-lab up --help` must list `--libcsp-path`. If it does not, the checkout is older than 0.4.0: ask the human before you update it, or report this layer as **not run**.
    ```sh
-   csp-lab up --protocol 1 --libcsp-path "$PWD" --json
-   csp-lab doctor --json
-   csp-lab down
-   csp-lab up --protocol 2 --libcsp-path "$PWD" --json
-   csp-lab doctor --json
-   csp-lab down
+   lab() { uv run --project "$LAB" csp-lab "$@"; }
+   lab up --protocol 1 --libcsp-path "$PWD" --json
+   lab doctor --json
+   lab down
+   lab up --protocol 2 --libcsp-path "$PWD" --json
+   lab doctor --json
+   lab down
    ```
    A failed build reports the compiler output. Fix it as a layer 1 failure.
 2. **Check provenance.** In `up` and `doctor`, `libcsp.source` must be `local`, `libcsp.path` must be this checkout, and `libcsp.revision` must be `HEAD`, with `-dirty` when you have uncommitted changes. When `libcsp.labPatch` is `skipped`, the lab's ZMQ frame guard did not apply to this tree. Say so in the report.

@@ -38,7 +38,19 @@ Copy the `skills/` folder to where your agent looks for skills. The files are pl
 
 The skills work without any extra tooling. Layer 1 of `verify` needs only a compiler and CMake.
 
-[csp-lab](https://github.com/lackim/csp-lab) adds a second layer: it builds a ZMQ hub and libcsp nodes in Docker **from your libcsp checkout** (`csp-lab up --libcsp-path .`) and checks them on CSP v1 and v2. Its MCP server lets the agent query the network directly. It covers the ZMQ transport only, and the `verify` skill says so in its report.
+[csp-lab](https://github.com/lackim/csp-lab) adds a second layer: it builds a ZMQ hub and libcsp nodes in Docker **from your libcsp checkout** and checks them on CSP v1 and v2. Its MCP server lets the agent query the network directly. It covers the ZMQ transport only, and the `verify` skill says so in its report.
+
+This needs csp-lab 0.4.0 or newer as a source checkout, because the build uses its Dockerfile. The PyPI package runs only the prebuilt image with the pinned libcsp.
+
+```sh
+git clone --recurse-submodules https://github.com/lackim/csp-lab ../csp-lab
+# from your libcsp checkout:
+uv run --project ../csp-lab csp-lab up --protocol 2 --libcsp-path "$PWD"
+uv run --project ../csp-lab csp-lab doctor --json
+uv run --project ../csp-lab csp-lab down
+```
+
+The [case study for libcsp #1048](examples/rtable-last-slot-1048.md) shows a full run, including the lab report.
 
 ## Design and credits
 
