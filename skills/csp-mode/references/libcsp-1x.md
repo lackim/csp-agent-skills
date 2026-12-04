@@ -40,7 +40,11 @@ The `csp_send` row is the one that leaks or double-frees: apply **principle-buff
 A 1.x node and a 2.x node built with `csp_conf.version = 1` interoperate on the CSP v1 wire format. Over ZMQ on a little-endian host this was measured in both directions with csp-lab: ping, CRC32, HMAC, echo, RDP, SFP, `CSP_BUF_FREE`, and CMP `IF_STATS`. Two conditions:
 
 - 2.x must keep `CSP_FIXUP_V1_ZMQ_LITTLE_ENDIAN` on (the default). 1.x copies the CSP ID to ZMQ in host byte order. With the option off, the two cannot talk.
-- The first byte of a ZMQ frame is the hub's subscription filter. 1.x writes the route's `via` address there when the route has one, and 2.x writes the packet's destination. Check via routes on the network you care about rather than assuming.
+- Routing through a `via` node over ZMQ differs, and was measured with two hubs and a router node between them:
+  - The first byte of a ZMQ frame is the hub's subscription filter. 1.x writes the route's `via` address there and subscribes only to frames that start with its own address. 2.x always writes the packet's destination (its ZMQ driver ignores `via`, also on `develop`) and subscribes to every frame.
+  - A 2.x router forwards for any mix of 1.x and 2.x nodes. It also forwards traffic that no route sent to it, because it sees every frame on the hub.
+  - A 1.x router works only when every node on the path is 1.x. A 2.x sender, or a 2.x node replying, writes the final destination into the first byte, so the 1.x router never receives the frame.
+- Addresses: 1.x has one address per node, shared by all interfaces. 2.x has one address per interface, and its split-horizon rule drops a packet that would leave through an interface in the same subnet as the one it came in on. A 2.x router needs a different address, in a different subnet, on each interface.
 
 ## Upstream
 
