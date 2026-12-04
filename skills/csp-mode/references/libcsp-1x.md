@@ -44,6 +44,7 @@ A 1.x node and a 2.x node built with `csp_conf.version = 1` interoperate on the 
   - The first byte of a ZMQ frame is the hub's subscription filter. 1.x writes the route's `via` address there and subscribes only to frames that start with its own address. 2.x always writes the packet's destination (its ZMQ driver ignores `via`, also on `develop`) and subscribes to every frame.
   - A 2.x router forwards for any mix of 1.x and 2.x nodes. It also forwards traffic that no route sent to it, because it sees every frame on the hub.
   - A 1.x router works only when every node on the path is 1.x. A 2.x sender, or a 2.x node replying, writes the final destination into the first byte, so the 1.x router never receives the frame.
+  - This is by design in 2.x, not an oversight to fix. [PR #738](https://github.com/libcsp/libcsp/pull/738) restored the first byte for 1.x compatibility with the destination only. In [#937](https://github.com/libcsp/libcsp/issues/937) a maintainer calls `via` deprecated: 2.x routes by segment and netmask, and only the router between segments listens to everything. Plan mixed networks with a 2.x router, or with 1.x on every hop, and do not propose re-enabling `via` upstream.
 - Addresses: 1.x has one address per node, shared by all interfaces. 2.x has one address per interface, and its split-horizon rule drops a packet that would leave through an interface in the same subnet as the one it came in on. A 2.x router needs a different address, in a different subnet, on each interface.
 
 ## Upstream
