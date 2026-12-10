@@ -9,6 +9,12 @@ Produce evidence, not assurances. Each layer either ran, with its command and re
 
 Run the commands from the repository root. Adapt the paths when the code is not libcsp itself, such as firmware that vendors libcsp.
 
+## When a check fails
+
+- **Three rounds, then stop.** Fix the change and rerun the failing check at most three times. If it still fails, stop and report the failing output and what each round tried. Do not keep guessing.
+- **The checks are not yours to change.** Do not weaken an assertion, raise a soak threshold, shrink `--count`, add a suppression, or skip or delete a test to make it pass. When a check itself is wrong, report that as a finding with the reason, and change it only with the human's agreement.
+- **Flaky is a finding, not a retry.** Do not add sleeps or rerun until a check passes. Find why it varies (timing, an uninitialized value, a shared port, a buffer left from an earlier run), or report it as flaky with the runs that differed.
+
 ## Layer 1: always
 
 1. **Strict build with sanitizers.**
@@ -87,5 +93,6 @@ layer 2 lab:   v1 pass|fail, v2 pass|fail | not run (<reason>)   revision: <sha>
 layer 2 soak:  v1: <n> echoes, <lost> lost, <n> buffers lost; v2: ... | not run (<reason>)
 layer 2 mixed: 1.x node 3: <n> echoes, <lost> lost, <n> buffers lost | not run (<reason>) | not applicable
 layer 3 hw:    checklist written | not applicable
+checks changed: none | <test, assertion, threshold, or suppression changed, and why>
 not verified:  <every claim the layers above do not cover>
 ```

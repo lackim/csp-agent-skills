@@ -23,6 +23,8 @@ Read this when the checkout is libcsp 1.x. Much flight software still runs it, a
 
 The `csp_send` row is the one that leaks or double-frees: apply **principle-buffer-ownership** to every call site you port in either direction.
 
+When you port code between 1.x and 2.x, port what the source does, read from the source, not what you expect it to do. Where you are unsure how the original behaves (an error return, a timeout, who frees a packet), read the code or test it, and list it as unverified until you have. Keep the original's tests and port them with the same assertions. A port that needs a weaker assertion to pass has changed behavior.
+
 ## Build
 
 ```sh
