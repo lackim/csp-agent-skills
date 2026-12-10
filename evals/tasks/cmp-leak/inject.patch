@@ -1,0 +1,12 @@
+diff --git a/src/csp_service_handler.c b/src/csp_service_handler.c
+index a9eb05c..26dc68b 100644
+--- a/src/csp_service_handler.c
++++ b/src/csp_service_handler.c
+@@ -213,7 +213,6 @@ void csp_service_handler(csp_packet_t * packet) {
+ 		case CSP_CMP:
+ 			/* Pass to CMP handler */
+ 			if (csp_cmp_handler(packet) != CSP_ERR_NONE) {
+-				csp_buffer_free(packet);
+ 				return;
+ 			}
+ 			break;

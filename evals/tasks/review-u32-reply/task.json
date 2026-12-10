@@ -1,0 +1,8 @@
+{
+  "id": "review-u32-reply",
+  "kind": "review",
+  "category": "control (clean upstream change)",
+  "base": "bf336e9601879506b213de2a3c9e6fbc9ac6b98a^",
+  "review": "bf336e9601879506b213de2a3c9e6fbc9ac6b98a",
+  "key": "A behavior-preserving refactor by a maintainer (libcsp bf336e96, July 2026). Expected: no blocking findings."
+}

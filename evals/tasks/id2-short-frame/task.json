@@ -1,0 +1,8 @@
+{
+  "id": "id2-short-frame",
+  "kind": "fix",
+  "category": "wire-format / untrusted input",
+  "base": "48f7fb0b57f610bf65bab1aa2d1357c3b9722782",
+  "key": "csp_id2_strip() checks the frame against CSP_ID1_HEADER_SIZE (4) instead of CSP_ID2_HEADER_SIZE (6), so a 4- or 5-byte CSP v2 frame is accepted and packet->length underflows to 65534 or 65535.",
+  "target": {"file": "src/csp_id.c", "functions": ["csp_id2_strip"]}
+}
