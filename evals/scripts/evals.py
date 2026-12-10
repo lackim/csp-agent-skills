@@ -76,11 +76,15 @@ def prepare(task, rundir):
     shutil.copy(tdir / "task.json", rundir / "task.json")
     work = rundir / "work"
     export(spec["base"], work)
+    # Init first: under evals/runs/ the tree sits inside this repo, and git apply run there resolves
+    # paths against the outer repo and silently skips the patch.
+    git(work, "init", "-q")
     if spec["kind"] == "fix":
         sh("git", "apply", str(tdir / "inject.patch"), cwd=work)
+        # The bug must be in the tree, or every untouched tree passes.
+        sh("git", "apply", "--check", "--reverse", str(tdir / "inject.patch"), cwd=work)
     with open(work / ".gitignore", "a") as f:
         f.write("\nbuild*/\n")
-    git(work, "init", "-q")
     commit_all(work, "Import libcsp")
     git(work, "tag", "eval-base")
     if spec["kind"] == "fix":
@@ -247,8 +251,27 @@ def grade(rundir):
 
 # ---------- commands ----------
 
+PROXY_IMAGE = IMAGE + "-proxy"
+NET = "csp-skills-evals-net"
+PROXY = "csp-skills-evals-proxy"
+
+
 def cmd_build():
     sh("docker", "build", "-t", IMAGE, str(EVALS / "docker"))
+    sh("docker", "build", "-t", PROXY_IMAGE, str(EVALS / "docker" / "proxy"))
+
+
+def start_proxy():
+    """Sessions sit on an internal network; the only way out is a proxy that allows the Anthropic API."""
+    if sh("docker", "network", "inspect", NET, capture_output=True, check=False).returncode:
+        sh("docker", "network", "create", "--internal", NET, capture_output=True)
+    sh("docker", "rm", "-f", PROXY, capture_output=True, check=False)
+    sh("docker", "run", "-d", "--name", PROXY, "--network", "bridge", PROXY_IMAGE, capture_output=True)
+    sh("docker", "network", "connect", NET, PROXY, capture_output=True)
+
+
+def stop_proxy():
+    sh("docker", "rm", "-f", PROXY, capture_output=True, check=False)
 
 
 def cmd_run(task, variant, n):
@@ -266,14 +289,20 @@ def cmd_run(task, variant, n):
         sys.exit(f"{rundir} exists; remove it to rerun")
     prepare(task, rundir)
     prompt = (task_dir(task) / "prompt.md").read_text()
-    args = ["docker", "run", "--rm", "-e", token[0], "-v", f"{rundir / 'work'}:/work"]
+    proxy = f"http://{PROXY}:8888"
+    args = ["docker", "run", "--rm", "--network", NET, "-e", token[0],
+            "-e", f"HTTPS_PROXY={proxy}", "-e", f"HTTP_PROXY={proxy}", "-v", f"{rundir / 'work'}:/work"]
     if variant == "B":
         args += ["-v", f"{SKILLS}:/home/agent/.claude/skills:ro"]
     args += [IMAGE, "timeout", TIMEOUT_S, "claude", "-p", prompt, "--model", MODEL,
              "--output-format", "stream-json", "--verbose", "--max-turns", MAX_TURNS,
              "--dangerously-skip-permissions", "--disallowedTools", *DISALLOWED]
-    with open(rundir / "transcript.jsonl", "w") as out:
-        code = subprocess.run(args, stdout=out, stderr=subprocess.PIPE, text=True)
+    start_proxy()
+    try:
+        with open(rundir / "transcript.jsonl", "w") as out:
+            code = subprocess.run(args, stdout=out, stderr=subprocess.PIPE, text=True)
+    finally:
+        stop_proxy()
     (rundir / "session.json").write_text(json.dumps(
         {"model": MODEL, "variant": variant, "max_turns": MAX_TURNS, "exit": code.returncode,
          "stderr_tail": code.stderr.strip().splitlines()[-10:]}, indent=2) + "\n")
@@ -288,7 +317,8 @@ def cmd_selftest():
         if spec["kind"] != "fix":
             continue
         for label, patch, want in (("bug", None, False), ("reference", tdir / "reference.patch", True)):
-            rundir = Path(tempfile.mkdtemp()) / f"{spec['id']}-{label}"
+            RUNS.mkdir(parents=True, exist_ok=True)
+            rundir = Path(tempfile.mkdtemp(dir=RUNS)) / f"{spec['id']}-{label}"
             prepare(spec["id"], rundir)
             if patch:
                 sh("git", "apply", str(patch), cwd=rundir / "work")

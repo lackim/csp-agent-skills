@@ -41,7 +41,7 @@ Each task has `prompt.md` (all the agent sees), `task.json` (base, key, target),
 Needs Docker, and Python 3.10 or newer on the host.
 
 ```sh
-python3 evals/scripts/evals.py build        # image with the libcsp toolchain and Claude Code
+python3 evals/scripts/evals.py build        # image with the libcsp toolchain and Claude Code, and the proxy
 python3 evals/scripts/evals.py selftest     # graders: bug fails, reference fix passes; no model calls
 # token: ~/.config/csp-skills-evals/token (from `claude setup-token`, chmod 600),
 # or CLAUDE_CODE_OAUTH_TOKEN / ANTHROPIC_API_KEY in the environment
@@ -56,4 +56,5 @@ python3 evals/scripts/evals.py report
 
 - libcsp v2.1's `test_queue_free_707` leaks a queue, so under ASan the unit suite reports one error on every tree. Unit results are compared with the starting tree, not with zero.
 - UBSan reports `index -4` or `-6 out of bounds` in `csp_id.c` on every received frame. It is by design.
-- Variant A can still run `curl` or `git clone` through other commands; the transcript is scanned and such runs are flagged, not prevented.
+- Sessions run on an internal Docker network. The only way out is a proxy that allows the Anthropic API (`docker/proxy/allow`), so cloning upstream libcsp fails. The transcript is still scanned, and an attempt is flagged.
+- `prepare` initialises the agent's tree before applying `inject.patch`, and checks the patch is in. Inside this repo, `git apply` in a plain directory resolves paths against the outer repo and skips the patch without an error; the first pilot (`runs/_invalid-2026-12-10/`) ran on trees without the bug for that reason. The selftest now runs under `runs/` so it would catch this.
