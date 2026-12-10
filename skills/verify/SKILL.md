@@ -26,6 +26,7 @@ Run the commands from the repository root. Adapt the paths when the code is not 
    cmake --build build-verify --target csp csp_tests
    ```
    Build the library and the tests with `-Werror`. Examples and samples may carry warnings that already exist upstream (libcsp `develop` has several in `samples/`). Build them without `-Werror`, or build the base commit the same way, and report only the new warnings. List the pre-existing ones as pre-existing. Do not hide them. Repeat the build with the option sizes that the change touches (for example `-DCSP_RTABLE_SIZE=1`) and with the option off.
+   In libcsp 2.x, UBSan reports `index -4` or `index -6 out of bounds` in `csp_id.c` on every received frame. It comes from `packet->data - CSP_ID1_HEADER_SIZE` (or `CSP_ID2_`), which points into the packet's `header` area on purpose. It is pre-existing and not a finding, but any other UBSan report is.
 2. **Static analysis** on the changed files:
    ```sh
    cppcheck --enable=warning,portability --inline-suppr --error-exitcode=1 -I include <changed .c files>
@@ -45,6 +46,17 @@ Run the commands from the repository root. Adapt the paths when the code is not 
    ```
    This needs a ZMQ proxy (`build-examples/examples/zmqproxy -v $v`). Without one, use UDP (`-u 127.0.0.1`). Check the flags against `--help`, because example options change between releases.
 5. **Other build systems.** When the diff touches `meson.build`, `wscript`, or `CMakeLists.txt`, build with each build system that changed.
+6. **Compare with the base commit** when the change claims no behavior change (a refactor, a cleanup, an optimization). Build the base in its own worktree with the same flags (`git worktree add ../base <base-sha>`), run the same inputs through both builds, and compare the outputs byte for byte: encoded packets, test output, the soak counters. Report every difference.
+7. **Fuzz changed decoders**: code that parses bytes from the wire or a driver (`csp_id_setup_rx` and `csp_id_strip`, KISS, CAN fragments, SFP, the ZMQ frame). libcsp has no fuzz harnesses, so write a small libFuzzer harness that feeds the input to that entry point, and keep it out of the change unless the human wants it:
+   ```sh
+   cmake -B build-fuzz -G Ninja -DCMAKE_BUILD_TYPE=Debug -DCMAKE_C_COMPILER=clang -DBUILD_SHARED_LIBS=OFF \
+     -DCSP_USE_RTABLE=ON -DCMAKE_C_FLAGS="-fsanitize=fuzzer-no-link,address,undefined"
+   cmake --build build-fuzz --target csp
+   clang -g -O1 -fsanitize=fuzzer,address,undefined -I include -I build-fuzz/include \
+     fuzz_<decoder>.c build-fuzz/libcsp.a -lpthread -o build-fuzz/fuzz_<decoder>
+   ./build-fuzz/fuzz_<decoder> -max_total_time=300 corpus/
+   ```
+   The harness copies the input into a packet exactly as a driver does: after `csp_id_setup_rx()`, `frame_begin` points into the header area before `data`, so copy at most `packet->data + sizeof(packet->data) - packet->frame_begin` bytes. A crash in the harness itself is not a finding: check the stack before you report one. Seed `corpus/` with the golden packets. A crash input is a failure: keep it and add it as a unit test. When clang with libFuzzer is not installed, report this step as **not run**.
 
 ## Layer 2: csp-lab, when available
 
@@ -89,6 +101,8 @@ layer 1 build: pass | fail | not run (<reason>)   flags: <...>
 layer 1 static: pass | fail | not run (<reason>)
 layer 1 unit:  pass (<n> tests) | fail | not run (<reason>)
 layer 1 loop:  v1 pass|fail, v2 pass|fail | not run (<reason>)
+layer 1 base:  identical | differs (<where>) | not applicable
+layer 1 fuzz:  <decoder>: <seconds>, <runs>, no crash | crash (<input file>) | not run (<reason>) | not applicable
 layer 2 lab:   v1 pass|fail, v2 pass|fail | not run (<reason>)   revision: <sha>
 layer 2 soak:  v1: <n> echoes, <lost> lost, <n> buffers lost; v2: ... | not run (<reason>)
 layer 2 mixed: 1.x node 3: <n> echoes, <lost> lost, <n> buffers lost | not run (<reason>) | not applicable
