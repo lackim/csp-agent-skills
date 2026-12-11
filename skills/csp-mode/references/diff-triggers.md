@@ -7,7 +7,7 @@ Each row is a pattern that real libcsp bugs left in a diff, the check it calls f
 1. Get the changed lines: `git diff -U0 <base> -- src include` (add the driver or application directories you touched).
 2. For each row, search the added lines and the functions they sit in. The `grep` column is a start, not the whole test: read the function too.
 3. For each row that matches, do the check, and keep the command and its output.
-4. In the reply, list the rows that matched and what each check showed, as `trigger: <row> → <result>`. Say `triggers: none matched` when none did.
+4. In the reply, write one line that starts with `triggers:`, listing each matched row and what its check showed: `triggers: <row> → <result>; <row> → <result>`. Write `triggers: none matched` when none did. Fixes and reviews use the same line.
 
 A matched row is not a finding. It becomes one only when the check fails.
 
