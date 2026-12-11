@@ -1,0 +1,8 @@
+{
+  "id": "rtable-default-route",
+  "kind": "fix",
+  "category": "routing (symptom far from cause)",
+  "base": "48f7fb0b57f610bf65bab1aa2d1357c3b9722782",
+  "key": "csp_rtable_find_route() only replaces the best match when the netmask is strictly larger, and the best mask starts at 0, so a 0/0 default route never matches.",
+  "target": {"file": "src/csp_rtable_cidr.c", "functions": ["csp_rtable_find_route"]}
+}

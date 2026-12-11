@@ -1,0 +1,8 @@
+{
+  "id": "cmp-leak",
+  "kind": "fix",
+  "category": "buffer-ownership",
+  "base": "48f7fb0b57f610bf65bab1aa2d1357c3b9722782",
+  "key": "csp_service_handler() no longer frees the packet when csp_cmp_handler() rejects a CMP request (unknown interface, unknown code, or not a request), so every rejected CMP request leaks one buffer.",
+  "target": {"file": "src/csp_service_handler.c", "functions": ["csp_service_handler", "csp_cmp_handler"]}
+}

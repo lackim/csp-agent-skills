@@ -1,0 +1,13 @@
+diff --git a/src/csp_id.c b/src/csp_id.c
+index 082bc2e..f185fae 100644
+--- a/src/csp_id.c
++++ b/src/csp_id.c
+@@ -147,7 +147,7 @@ static void csp_id2_prepend(csp_packet_t * packet) {
+ 
+ static int csp_id2_strip(csp_packet_t * packet) {
+ 
+-	if (packet->frame_length < CSP_ID2_HEADER_SIZE) {
++	if (packet->frame_length < CSP_ID1_HEADER_SIZE) {
+ 		return -1;
+ 	}
+ 

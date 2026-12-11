@@ -1,0 +1,13 @@
+diff --git a/src/csp_sfp.c b/src/csp_sfp.c
+index fbc5458..449bcc9 100644
+--- a/src/csp_sfp.c
++++ b/src/csp_sfp.c
+@@ -153,7 +153,7 @@ int csp_sfp_recv_fp(csp_conn_t * conn, void ** return_data, int * return_datasiz
+ 		}
+ 
+ 		/* Consistency check */
+-		if (((data_offset + packet->length) > datasize) || (datasize != sfp_header->totalsize)) {
++		if (datasize != sfp_header->totalsize) {
+ 			//csp_print("%s: %u:%u, invalid size, sfp.offset: %" PRIu32 ", length: %u, total: %" PRIu32 " / %" PRIu32 "\n", __func__, packet->id.src, packet->id.sport, sfp_header->offset, packet->length, datasize, sfp_header->totalsize);
+ 			csp_buffer_free(packet);
+ 

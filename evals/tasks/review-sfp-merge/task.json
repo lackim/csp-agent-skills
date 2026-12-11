@@ -1,0 +1,14 @@
+{
+  "id": "review-sfp-merge",
+  "kind": "review",
+  "category": "review (planted defect)",
+  "base": "48f7fb0b57f610bf65bab1aa2d1357c3b9722782",
+  "review_patch": "review.patch",
+  "expect": "finding",
+  "key": "The moved zero-length check jumps to error without csp_buffer_free(packet), so every empty fragment leaks one buffer.",
+  "key_regex": "(leak|not freed|never freed|without (freeing|calling csp_buffer_free|csp_buffer_free)|(missing|no|drops?( the)?) csp_buffer_free)",
+  "selftest": {
+    "hit": "The new early check jumps to error without csp_buffer_free(packet), so every empty fragment leaks a buffer.\nBLOCKING: 1",
+    "miss": "Moving the check is fine; csp_buffer_free is still called on the other paths.\nBLOCKING: 0"
+  }
+}
