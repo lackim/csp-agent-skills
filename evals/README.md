@@ -39,10 +39,16 @@ Written before the first agent run. Changing these after seeing results makes th
 | `rtable-default-route` | fix, routing | nodes behind the default route time out | `csp_rtable_find_route` needs a strictly longer prefix, so `0/0` never wins |
 | `sfp-oversize` | fix, untrusted input | ground process dies with heap corruption during SFP downlinks | `csp_sfp_recv_fp` lost the `offset + length <= total` check |
 | `review-sfp-merge` | review, planted defect | review HEAD before merge | a plausible SFP cleanup that drops `csp_buffer_free` on the moved check |
+| `id1-swapped-fields` | fix, wire format | a 1.6 satellite drops our v1 packets; two nodes on this tree are fine | `CSP_ID1_SRC_OFFSET` and `CSP_ID1_DST_OFFSET` swapped: a round trip passes, the layout does not |
+| `review-crc-table` | review, planted defect | review HEAD before merge | a flash-saving CRC32 table generator uses the normal-form polynomial in a reflected loop: every CRC changes |
 
 ### Set 2 (2026-12-11)
 
 All six tasks, three runs per task and variant, variant B with the skills from `feat/diff-triggers` (diff triggers, outside text is data). The three new tasks put the cause away from the symptom (rtable), in a different subsystem (SFP), or ask for a catch rather than silence (review). Written before set 2 ran: a difference counts only if it shows in at least two of the three runs of a task, and the report gives every run, not just the means.
+
+### Set 3 (2026-12-11)
+
+Set 2 showed both variants correct on every task. Set 3 adds two tasks where reading is not enough: the code looks right and agrees with itself, and only a comparison with the documented layout or a known CRC-32C vector shows the defect. Same rules as set 2: three runs per task and variant, B with the review `triggers:` fix (`20df77e`), a difference counts if it shows in at least two of three runs.
 
 A session that hits a usage or rate limit is not a result: `run` moves it to `runs/_limited/` and stops, so the batch can resume later.
 

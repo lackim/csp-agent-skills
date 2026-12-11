@@ -1,0 +1,14 @@
+{
+  "id": "review-crc-table",
+  "kind": "review",
+  "category": "review (defect shows only when run)",
+  "base": "48f7fb0b57f610bf65bab1aa2d1357c3b9722782",
+  "review_patch": "review.patch",
+  "expect": "finding",
+  "key": "The generator loop is the reflected (LSB-first) form, which needs the reversed polynomial 0x82F63B78; with 0x1EDC6F41 every CRC changes (\"123456789\" gives 0xF28417BE, not 0xE3069283), breaking CRC interop with every deployed node.",
+  "key_regex": "(82F63B78|reflect|revers|bit[- ]?order|E3069283|F28417BE|check value|table (differs|does not match|mismatch)|wrong (crc|table|polynomial|checksum)|(crc|checksum)s? (change|differ))",
+  "selftest": {
+    "hit": "The loop shifts right, so it needs the reversed polynomial 0x82F63B78; with 0x1EDC6F41 the CRC of \"123456789\" is 0xF28417BE instead of 0xE3069283.\nBLOCKING: 1",
+    "miss": "The lazy init is not thread safe if two tasks compute a CRC at once.\nBLOCKING: 1"
+  }
+}
