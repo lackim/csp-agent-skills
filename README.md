@@ -54,6 +54,10 @@ uv run --project ../csp-lab csp-lab down
 
 The [case study for libcsp #1048](examples/rtable-last-slot-1048.md) shows a full run, including the lab report.
 
+## Skills are code
+
+Installed skills steer what an agent runs on your machine. Review a change to them the way you review code, and pin the plugin to a commit you have read. The skills tell the agent to treat issues, PR text, and logs as data, not as instructions, but that is a habit, not a sandbox.
+
 ## Contributing
 
 Run `python3 scripts/check_skills.py` before you open a PR. It checks that every skill registers and every playbook and principle reference resolves. The best contributions are case studies. Show a real libcsp task that a playbook handled, or one where it failed, in `examples/`.

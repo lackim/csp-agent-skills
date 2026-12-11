@@ -107,6 +107,7 @@ layer 2 lab:   v1 pass|fail, v2 pass|fail | not run (<reason>)   revision: <sha>
 layer 2 soak:  v1: <n> echoes, <lost> lost, <n> buffers lost; v2: ... | not run (<reason>)
 layer 2 mixed: 1.x node 3: <n> echoes, <lost> lost, <n> buffers lost | not run (<reason>) | not applicable
 layer 3 hw:    checklist written | not applicable
+triggers:      none matched | <row> → <result>; ...
 checks changed: none | <test, assertion, threshold, or suppression changed, and why>
 not verified:  <every claim the layers above do not cover>
 ```
