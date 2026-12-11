@@ -15,7 +15,7 @@ A change to bytes on the wire changes the protocol, even when the diff looks lik
 4. **Update the golden bytes on purpose.** The test from step 2 now fails where you meant it to fail, and only there. Update it and explain each changed byte in the test or commit message.
 5. **Prove compatibility.** Exchange traffic between old and new code where the impact statement says they must interoperate. Use a build of the parent commit as the old side. Run it on v1 and v2. When csp-lab is available, use it for both versions (see the **verify** skill).
 6. **Check the API and ABI.** If anything under `include/csp/` changed, list each change and say whether it breaks source or binary compatibility. libcsp CI runs an ABI checker on pull requests, so predict its result.
-7. **Verify.** Run the **verify** skill with both CSP versions.
+7. **Verify.** Run `references/diff-triggers.md` on the diff, then the **verify** skill with both CSP versions.
 8. **Document.** Put the impact statement in the commit body. Note any option or default that users must change.
 
 **Reply:** the impact statement, the old and new bytes for a reference packet on each version, the compatibility evidence, and the **verify** report.
