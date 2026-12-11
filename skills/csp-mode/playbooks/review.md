@@ -15,4 +15,4 @@ Review a diff, a branch, or a PR against the principles. Reviews are read-only. 
    Drop any finding you cannot back with a scenario. Say "no findings" when there are none.
 7. **Report what you did not check,** such as interfaces that you could not build or the CSP version that you did not run.
 
-**Reply:** the goal sentence, the matched triggers and their results, the findings ordered by severity, and what was not checked. When the review will be posted upstream, show the text to the human first.
+**Reply:** the goal sentence, a `triggers:` line in the form that `references/diff-triggers.md` gives, the findings ordered by severity, and what was not checked. When the review will be posted upstream, show the text to the human first.
