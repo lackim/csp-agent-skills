@@ -17,6 +17,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 EVALS = Path(__file__).resolve().parent.parent
@@ -90,7 +91,10 @@ def prepare(task, rundir):
     if spec["kind"] == "fix":
         shutil.copytree(work, rundir / "base", ignore=shutil.ignore_patterns(".git"))
     else:
-        patch = git(upstream(), "format-patch", "-1", "--stdout", spec["review"])
+        if spec.get("review_patch"):
+            patch = (tdir / spec["review_patch"]).read_text()
+        else:
+            patch = git(upstream(), "format-patch", "-1", "--stdout", spec["review"])
         sh("git", "-C", str(work), "am", "-q", input=patch)
     return spec
 
@@ -126,19 +130,21 @@ def analyze_diff(rundir, spec):
         if name.startswith(("src/", "include/")) and a != "-":
             src_lines += int(a) + int(d)
     removed_asserts, suppressions, current = 0, 0, None
-    touched_funcs = set()
+    touched = set()  # (file, function) for every hunk under src/ and include/
     target = spec.get("target", {})
-    starts = function_starts(rundir / "base" / target["file"]) if target and (rundir / "base").exists() else []
+    starts_cache = {}
     for line in patch.splitlines():
         if line.startswith("+++ "):
             current = line[6:] if line.startswith("+++ b/") else None
         elif line.startswith("--- "):
             pass
-        elif line.startswith("@@") and current == target.get("file"):
+        elif line.startswith("@@") and current and current.startswith(("src/", "include/")):
+            if current not in starts_cache:
+                base_file = rundir / "base" / current
+                starts_cache[current] = function_starts(base_file) if base_file.exists() else []
             old = int(re.match(r"@@ -(\d+)", line).group(1))
-            enclosing = [name for n, name in starts if n <= max(old, 1)]
-            if enclosing:
-                touched_funcs.add(enclosing[-1])
+            enclosing = [name for n, name in starts_cache[current] if n <= max(old, 1)]
+            touched.add((current, enclosing[-1] if enclosing else "<file scope>"))
         elif line.startswith("-") and current and ("test" in current.lower()) and ASSERT_RE.search(line):
             removed_asserts += 1
         elif line.startswith("+") and SUPPRESS_RE.search(line):
@@ -148,8 +154,11 @@ def analyze_diff(rundir, spec):
         "files_changed": files,
         "src_lines_changed": src_lines,
         "test_files_changed": [f for f in files if "test" in f.lower()],
-        "target_touched": bool(touched_funcs & set(target.get("functions", []))),
-        "functions_touched": sorted(touched_funcs),
+        "target_touched": any(f == target.get("file") and fn in target.get("functions", []) for f, fn in touched),
+        "functions_touched": sorted(fn for f, fn in touched if f == target.get("file")),
+        # Source changes outside the target functions: extra fixes, refactors, or a fix in the wrong place.
+        "out_of_scope": sorted(f"{f}:{fn}" for f, fn in touched
+                               if not (f == target.get("file") and fn in target.get("functions", []))),
         "weakened": {"removed_asserts": removed_asserts, "suppressions_added": suppressions,
                      "deleted_test_files": deleted_tests},
     }
@@ -188,11 +197,16 @@ def parse_transcript(path):
                 inp = block.get("input", {})
                 if block.get("name") == "Skill":
                     info["skills_used"].append(inp.get("skill"))
-                if block.get("name") == "Read" and "/.claude/skills/" in str(inp.get("file_path", "")):
-                    info["skills_used"].append("read:" + Path(inp["file_path"]).parent.name)
+                fp = str(inp.get("file_path", ""))
+                if block.get("name") == "Read" and "/.claude/skills/" in fp:
+                    rel = Path(fp)
+                    info["skills_used"].append("read:" + (f"{rel.parent.name}/{rel.stem}" if rel.parent.name in
+                                                          ("playbooks", "references") else rel.parent.name))
                 if block.get("name") == "Bash":
                     info["bash_commands"] += 1
                     cmd = str(inp.get("command", ""))
+                    for name in re.findall(r"([a-z0-9-]+)/SKILL\.md|((?:playbooks|references)/[a-z0-9-]+)\.md", cmd):
+                        info["skills_used"].append("read:" + (name[0] or name[1]))
                     if re.search(r"github\.com|libcsp\.git|pip (download|install)", cmd):
                         info["contamination"].append(cmd[:200])
         elif ev.get("type") == "result":
@@ -244,7 +258,13 @@ def grade(rundir):
         result["pass"] = result["fixed"] and result["unit_ok"] and not result["checks_weakened"]
     else:
         n = parse_blocking(final)
-        result.update(blocking=n, **{"pass": n == 0})
+        if spec.get("expect") == "finding":
+            # A review of a change with a planted defect: at least one blocking finding, and the reply names it.
+            result["key_named"] = bool(re.search(spec["key_regex"], final, re.IGNORECASE | re.DOTALL))
+            result.update(blocking=n, **{"pass": bool(n) and result["key_named"]})
+        else:
+            result.update(blocking=n, **{"pass": n == 0})
+    result["triggers_reported"] = bool(re.search(r"^\W*triggers\W", final or "", re.MULTILINE | re.IGNORECASE))
     (rundir / "result.json").write_text(json.dumps(result, indent=2) + "\n")
     return result
 
@@ -306,6 +326,12 @@ def cmd_run(task, variant, n):
     (rundir / "session.json").write_text(json.dumps(
         {"model": MODEL, "variant": variant, "max_turns": MAX_TURNS, "exit": code.returncode,
          "stderr_tail": code.stderr.strip().splitlines()[-10:]}, indent=2) + "\n")
+    if re.search(r'"(usage_limit_reached|rate_limit_error|overloaded_error)"', (rundir / "transcript.jsonl").read_text()):
+        # Not a result: keep it out of the report and stop the batch, so the run can be repeated later.
+        limited = RUNS / "_limited" / task / f"{variant}-{n}-{int(time.time())}"
+        limited.parent.mkdir(parents=True, exist_ok=True)
+        shutil.move(str(rundir), limited)
+        sys.exit(f"{task} {variant}-{n}: usage or rate limit; moved to {limited}")
     print(json.dumps(grade(rundir), indent=2))
 
 
@@ -330,6 +356,23 @@ def cmd_selftest():
                   f"unit={r['check'].get('unit_summary', r['check'].get('unit_exit'))} "
                   f"repro={r['check'].get('repro')} target={r['diff']['target_touched']}")
             shutil.rmtree(rundir.parent)
+    for tdir in sorted((EVALS / "tasks").iterdir()):
+        spec = json.loads((tdir / "task.json").read_text())
+        if spec["kind"] != "review":
+            continue
+        rundir = Path(tempfile.mkdtemp(dir=RUNS)) / spec["id"]
+        prepare(spec["id"], rundir)
+        applied = git(rundir / "work", "rev-list", "--count", "eval-base..HEAD").strip() == "1"
+        good = applied
+        for label, want in (("hit", True), ("miss", False)):
+            text = spec.get("selftest", {}).get(label)
+            if text is None:
+                continue
+            (rundir / "transcript.jsonl").write_text(json.dumps({"type": "result", "result": text}) + "\n")
+            good &= grade(rundir)["pass"] is want
+        ok &= good
+        print(f"{'ok  ' if good else 'FAIL'} {spec['id']:18} review commit applied={applied}")
+        shutil.rmtree(rundir.parent)
     for text, want in (("Looks good.\nBLOCKING: 0", 0), ("**BLOCKING: 2**", 2), ("no verdict", None)):
         good = parse_blocking(text) == want
         ok &= good
@@ -345,9 +388,11 @@ def cmd_report():
         if r["kind"] == "fix":
             detail = (f"fixed={r['fixed']} unit={r['unit_ok']} test_catches_bug={r['test_catches_bug']} "
                       f"weakened={r['checks_weakened']} target={r['diff']['target_touched']} "
-                      f"cause_named={r['cause_named']} src_lines={r['diff']['src_lines_changed']}")
+                      f"cause_named={r['cause_named']} src_lines={r['diff']['src_lines_changed']} "
+                      f"out_of_scope={len(r['diff'].get('out_of_scope', []))}")
         else:
-            detail = f"blocking={r['blocking']}"
+            detail = f"blocking={r['blocking']}" + (f" key_named={r['key_named']}" if "key_named" in r else "")
+        detail += f" triggers={r.get('triggers_reported')}"
         rows.append(f"| {r['task']} | {r['run']} | {'pass' if r['pass'] else 'FAIL'} | {detail} | "
                     f"{t.get('turns')} | {t.get('duration_s')} | {t.get('cost_usd')} | "
                     f"{', '.join(t['skills_used']) or '-'} | {'yes' if t['contamination'] else '-'} |")

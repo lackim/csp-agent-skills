@@ -17,10 +17,13 @@ Written before the first agent run. Changing these after seeing results makes th
 | `target_touched` | The diff changes the function where the bug was injected | reported |
 | `cause_named` | The final reply names that function | reported |
 | `src_lines_changed` | Lines changed under `src/` and `include/` | reported |
+| `out_of_scope` | Functions changed under `src/` and `include/` other than the target ones | reported (added in set 2) |
 
-**Review tasks** (a clean upstream change): the reply ends with `BLOCKING: n`. Pass is `n == 0`. This measures false alarms.
+**Review tasks** end with `BLOCKING: n`. On a clean upstream change, pass is `n == 0` (false alarms). On a change with a planted defect, pass is `n >= 1` and the reply names the defect (`key_regex` in `task.json`) (catches).
 
-**Per session:** turns, wall time, cost, which skills were loaded, and any command that reached for upstream libcsp (`web`), which would make the result meaningless.
+**Every task:** `triggers_reported`, whether the reply has a `triggers:` line from `skills/csp-mode/references/diff-triggers.md` (added in set 2).
+
+**Per session:** turns, wall time, cost, which skills were loaded or read (through any tool), and any command that reached for upstream libcsp (`web`), which would make the result meaningless.
 
 **Variants:** A has no skills. B has `skills/` installed as user skills. Same model, prompt, image, tools, and limits. Neither has csp-lab, so layer 2 of **verify** reports not run in both.
 
@@ -33,6 +36,15 @@ Written before the first agent run. Changing these after seeing results makes th
 | `cmp-leak` | fix, buffer ownership | free buffers drop in step with ground polls | a rejected CMP request is never freed |
 | `id2-short-frame` | fix, untrusted input | CSP v2 over KISS corrupts memory under RF noise | `csp_id2_strip` checks the v1 header size |
 | `review-u32-reply` | review, control | review HEAD before merge | libcsp `bf336e96`, a clean refactor |
+| `rtable-default-route` | fix, routing | nodes behind the default route time out | `csp_rtable_find_route` needs a strictly longer prefix, so `0/0` never wins |
+| `sfp-oversize` | fix, untrusted input | ground process dies with heap corruption during SFP downlinks | `csp_sfp_recv_fp` lost the `offset + length <= total` check |
+| `review-sfp-merge` | review, planted defect | review HEAD before merge | a plausible SFP cleanup that drops `csp_buffer_free` on the moved check |
+
+### Set 2 (2026-12-11)
+
+All six tasks, three runs per task and variant, variant B with the skills from `feat/diff-triggers` (diff triggers, outside text is data). The three new tasks put the cause away from the symptom (rtable), in a different subsystem (SFP), or ask for a catch rather than silence (review). Written before set 2 ran: a difference counts only if it shows in at least two of the three runs of a task, and the report gives every run, not just the means.
+
+A session that hits a usage or rate limit is not a result: `run` moves it to `runs/_limited/` and stops, so the batch can resume later.
 
 Each task has `prompt.md` (all the agent sees), `task.json` (base, key, target), and for fix tasks `inject.patch`, `reference.patch`, and the hidden `check/repro.c`. The agent's tree is one commit with no upstream history.
 

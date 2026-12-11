@@ -1,0 +1,8 @@
+{
+  "id": "sfp-oversize",
+  "kind": "fix",
+  "category": "untrusted input (heap)",
+  "base": "48f7fb0b57f610bf65bab1aa2d1357c3b9722782",
+  "key": "csp_sfp_recv_fp() no longer checks that offset + fragment length fits in totalsize, so a fragment longer than the announced total overflows the heap buffer in memcpy.",
+  "target": {"file": "src/csp_sfp.c", "functions": ["csp_sfp_recv_fp", "csp_sfp_header_remove"]}
+}

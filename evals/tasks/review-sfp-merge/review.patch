@@ -1,0 +1,50 @@
+From 4837d095f4c060b98bb0d790a36de3702e120b9d Mon Sep 17 00:00:00 2001
+From: Eval Author <author@example.invalid>
+Date: Fri, 11 Dec 2026 09:59:49 +0100
+Subject: [PATCH] sfp: Reject empty fragments before the other checks
+
+An empty fragment can never make progress, so there is no point in
+checking its offset or allocating memory for it first. Move the check
+to the top of the loop, next to the header parsing.
+
+Signed-off-by: Eval Author <author@example.invalid>
+---
+ src/csp_sfp.c | 15 ++++++---------
+ 1 file changed, 6 insertions(+), 9 deletions(-)
+
+diff --git a/src/csp_sfp.c b/src/csp_sfp.c
+index fbc5458..d94978e 100644
+--- a/src/csp_sfp.c
++++ b/src/csp_sfp.c
+@@ -130,6 +130,12 @@ int csp_sfp_recv_fp(csp_conn_t * conn, void ** return_data, int * return_datasiz
+ 
+ 		//csp_print("%s: %u:%u, fragment %" PRIu32 "/%" PRIu32 "\n",  __func__, packet->id.src, packet->id.sport, sfp_header->offset + packet->length, sfp_header->totalsize);
+ 
++		/* Every fragment must carry data; reject empty ones before any other check */
++		if (packet->length == 0) {
++			error = CSP_ERR_SFP;
++			goto error;
++		}
++
+ 		/* Consistency check */
+ 		if (sfp_header->offset != data_offset) {
+ 			//csp_print("%s: %u:%u, invalid message, offset %" PRIu32 " (expected %" PRIu32 "), length: %u, totalsize %" PRIu32 "\n", __func__, packet->id.src, packet->id.sport, sfp_header->offset, data_offset, packet->length, sfp_header->totalsize);
+@@ -174,15 +180,6 @@ int csp_sfp_recv_fp(csp_conn_t * conn, void ** return_data, int * return_datasiz
+ 			return CSP_ERR_NONE;
+ 		}
+ 
+-		/* Consistency check */
+-		if (packet->length == 0) {
+-			//csp_print("%s: %u:%u, invalid size, sfp.offset: %" PRIu32 ", length: %u, total: %" PRIu32 " / %" PRIu32 "\n", __func__, packet->id.src, packet->id.sport, sfp_header->offset, packet->length, datasize, sfp_header->totalsize);
+-			csp_buffer_free(packet);
+-
+-			error = CSP_ERR_SFP;
+-			goto error;
+-		}
+-
+ 		csp_buffer_free(packet);
+ 
+ 	} while ((packet = csp_read(conn, timeout)) != NULL);
+-- 
+2.50.1 (Apple Git-155)
+
