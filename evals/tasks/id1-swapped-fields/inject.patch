@@ -1,0 +1,16 @@
+diff --git a/src/csp_id.c b/src/csp_id.c
+index 082bc2e..052deba 100644
+--- a/src/csp_id.c
++++ b/src/csp_id.c
+@@ -26,9 +26,9 @@
+ #define CSP_ID1_PRIO_MASK    0x3
+ #define CSP_ID1_PRIO_OFFSET  30
+ #define CSP_ID1_SRC_MASK     0x1F
+-#define CSP_ID1_SRC_OFFSET   25
++#define CSP_ID1_SRC_OFFSET   20
+ #define CSP_ID1_DST_MASK     0x1F
+-#define CSP_ID1_DST_OFFSET   20
++#define CSP_ID1_DST_OFFSET   25
+ #define CSP_ID1_DPORT_MASK   0x3F
+ #define CSP_ID1_DPORT_OFFSET 14
+ #define CSP_ID1_SPORT_MASK   0x3F
